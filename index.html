@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>💈 Barbearia Imperial - Agendamento</title>
+    
+    <meta name="theme-color" content="#d4af37">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Imperial">
+    <link rel="icon" type="image/png" href="https://cdn-icons-png.flaticon.com/512/3177/3177438.png">
+    <link rel="apple-touch-icon" href="https://cdn-icons-png.flaticon.com/512/3177/3177438.png">
+    <link rel="manifest" href="manifest.json">
+
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
+
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
+        body { background: linear-gradient(180deg, #0f0f0f 0%, #000 100%); color: #fff; min-height: 100vh; padding: 15px; display: flex; justify-content: center; align-items: flex-start; }
+        .app { width: 100%; max-width: 420px; background: #111; border-radius: 24px; border: 2px solid #d4af37; box-shadow: 0 0 40px rgba(212, 175, 55, 0.15); overflow: hidden; animation: aparecer 0.6s ease-out; }
+        @keyframes aparecer { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+
+        .imagem-topo { width: 100%; height: 180px; object-fit: cover; display: block; }
+        .cabecalho { background: linear-gradient(135deg, #d4af37, #b8860b); padding: 20px; text-align: center; }
+        .cabecalho h1 { color: #000; font-size: 24px; font-weight: 800; margin-bottom: 5px; }
+        .cabecalho p { color: #222; font-size: 14px; font-weight: 500; }
+
+        .tela-fechado { display: none; padding: 60px 25px; text-align: center; }
+        .tela-fechado h2 { color: #ff4757; margin-bottom: 15px; font-size: 22px; }
+        .tela-fechado p { color: #aaa; line-height: 1.8; font-size: 15px; margin-bottom: 20px; }
+
+        .conteudo { padding: 20px; }
+        .tela { display: none; animation: deslizar 0.3s ease-out; }
+        .tela.ativa { display: block; }
+        @keyframes deslizar { from { opacity: 0; transform: translateX(15px); } to { opacity: 1; transform: translateX(0); } }
+
+        h2 { color: #d4af37; font-size: 20px; margin-bottom: 18px; padding-bottom: 8px; border-bottom: 1px solid #222; }
+        .rotulo { display: block; margin: 15px 0 6px; color: #aaa; font-size: 14px; font-weight: 500; }
+        .campo { width: 100%; padding: 14px; background: #1a1a1a; border: 1px solid #333; border-radius: 10px; color: #fff; font-size: 15px; outline: none; transition: 0.2s; }
+        .campo:focus { border-color: #d4af37; box-shadow: 0 0 8px rgba(212,175,55,0.2); }
+
+        .lista-opcoes { display: grid; gap: 10px; margin-top: 8px; }
+        .opcao { padding: 14px; background: #1a1a1a; border: 1px solid #333; border-radius: 10px; cursor: pointer; transition: 0.2s; }
+        .opcao:hover { border-color: #d4af37; transform: translateY(-2px); }
+        .opcao.selecionada { border-color: #d4af37; background: rgba(212,175,55,0.08); }
+        .opcao .nome { font-weight: 600; }
+        .opcao .detalhe { font-size: 13px; color: #888; margin-top: 2px; }
+        .opcao .valor { color: #d4af37; font-weight: 700; margin-top: 4px; }
+
+        .escolha-data { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 15px; }
+        .area-data-extra { display: none; margin-top: 10px; }
+
+        .botoes { display: flex; gap: 10px; margin-top: 20px; }
+        .botao { flex: 1; padding: 15px; border: none; border-radius: 10px; font-size: 16px; font-weight: 700; cursor: pointer; transition: 0.2s; }
+        .botao.voltar { background: #222; color: #fff; }
+        .botao.avancar { background: linear-gradient(135deg, #d4af37, #b8860b); color: #000; }
+        .botao:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.3); }
+
+        .resumo { background: #1a1a1a; border: 1px solid #222; border-radius: 10px; padding: 16px; margin: 15px 0; }
+        .resumo p { margin: 6px 0; font-size: 14px; }
+        .resumo span { color: #d4af37; font-weight: 600; }
+
+        .aviso { margin-top: 15px; padding: 12px; border-radius: 8px; text-align: center; display: none; font-weight: 500; }
+        .aviso.sucesso { background: rgba(34, 197, 94, 0.1); border: 1px solid #22c55e; color: #22c55e; display: block; }
+        .aviso.erro { background: rgba(239, 68, 68, 0.1); border: 1px solid #ef4444; color: #ef4444; display: block; }
+    </style>
+</head>
+<body>
+<div class="app">
+    <!-- IMAGEM EXATA: MAQUININHA E TESOURA, SEM PESSOA -->
+    <img src="https://images.unsplash.com/photo-1585747882920-77d8080c48c6?ixlib=rb-4.0.3&auto=format&fit=crop&w=600&q=80" alt="Maquininha e Tesoura - Barbearia Imperial" class="imagem-topo">
+
+    <div class="cabecalho">
+        <h1>💈 BARBEARIA IMPERIAL</h1>
+        <p>Agende seu horário com segurança</p>
+    </div>
+
+    <div class="tela-fechado" id="tela-fechado">
+        <h2>🚫 AGENDAMENTO FECHADO NO MOMENTO</h2>
+        <p id="mensagem-fechado">Estamos em horário de descanso ou ajustes. Volte mais tarde!</p>
+        <button class="botao avancar" onclick="location.reload()">Atualizar</button>
+    </div>
+
+    <div class="conteudo" id="area-conteudo">
+        <div class="tela ativa" id="tela1">
+            <h2>👋 Olá! Seja bem-vindo</h2>
+            <label class="rotulo">Seu nome completo:</label>
+            <input type="text" class="campo" id="nome" placeholder="Ex: João da Silva">
+            <label class="rotulo">Seu WhatsApp com DDD:</label>
+            <input type="tel" class="campo" id="whatsapp" placeholder="Ex: 67999991234" maxlength="11">
+            <div class="botoes">
+                <button class="botao avancar" onclick="verificarEIr(2)">Continuar →</button>
+            </div>
+        </div>
+
+        <div class="tela" id="tela2">
+            <h2>✂️ Escolha quem vai atender você</h2>
+            <div class="lista-opcoes">
+                <div class="opcao" data-nome="Carlos" data-whats="5567999990001" onclick="escolherProfissional(this)">
+                    <div class="nome">Carlos</div>
+                    <div class="detalhe">Especialista em degradê e estilos modernos</div>
+                </div>
+                <div class="opcao" data-nome="Marcos" data-whats="5567999990002" onclick="escolherProfissional(this)">
+                    <div class="nome">Marcos</div>
+                    <div class="detalhe">Barba bem feita e cuidados especiais</div>
+                </div>
+                <div class="opcao" data-nome="Lucas" data-whats="5567999990003" onclick="escolherProfissional(this)">
+                    <div class="nome">Lucas</div>
+                    <div class="detalhe">Todos os cortes e finalizações</div>
+                </div>
+            </div>
+            <div class="botoes">
+                <button class="botao voltar" onclick="mudarTela(1)">← Voltar</button>
+                <button class="botao avancar" onclick="verificarEIr(3)">Continuar →</button>
+            </div>
+        </div>
+
+        <div class="tela" id="tela3">
+            <h2>💈 O que você deseja fazer?</h2>
+            <div class="lista-opcoes">
+                <div class="opcao" onclick="marcarServico(this)">
+                    <div class="nome">Corte de Cabelo</div>
+                    <div class="valor">R$ 25,00</div>
+                </div>
+                <div class="opcao" onclick="marcarServico(this)">
+                    <div class="nome">Barba</div>
+                    <div class="valor">R$ 20,00</div>
+                </div>
+                <div class="opcao" onclick="marcarServico(this)">
+                    <div class="nome">Sobrancelha</div>
+                    <div class="valor">R$ 10,00</div>
+                </div>
+                <div class="opcao" onclick="marcarServico(this)">
+                    <div class="nome">Combo: Cabelo + Barba</div>
+                    <div class="valor">R$ 40,00</div>
+                </div>
+                <div class="opcao" onclick="marcarServico(this)">
+                    <div class="nome">Combo Completo</div>
+                    <div class="valor">R$ 50,00</div>
+                </div>
+            </div>
+            <div class="botoes">
+                <button class="botao voltar" onclick="mudarTela(2)">← Voltar</button>
+                <button class="botao avancar" onclick="verificarEIr(4)">Continuar →</button>
+            </div>
+        </div>
+
+        <div class="tela" id="tela4">
+            <h2>📅 Quando você quer vir?</h2>
+            <div class="escolha-data">
+                <div class="opcao selecionada" id="op-agora" onclick="tipoData('agora')">Agendamento para AGORA MESMO</div>
+                <div class="opcao" id="op-outro" onclick="tipoData('outro')">Agendamento para OUTRO DIA</div>
+            </div>
+            <div class="area-data-extra" id="area-data">
+                <label class="rotulo">Escolha a data:</label>
+                <input type="date" class="campo" id="data">
+            </div>
+            <label class="rotulo">Digite o horário que você quer:</label>
+            <input type="time" class="campo" id="horario-digitado" onchange="verificarHorario()">
+            <div class="aviso" id="aviso-horario"></div>
+            <div class="botoes">
+                <button class="botao voltar" onclick="mudarTela(3)">← Voltar</button>
+                <button class="botao avancar" onclick="verificarEIr(5)">Continuar →</button>
+            </div>
+        </div>
+
+        <div class="tela" id="tela5">
+            <h2>✅ Confirme seu agendamento</h2>
+            <div class="resumo" id="resumo"></div>
+            <div class="aviso" id="aviso-final"></div>
+            <div class="botoes">
+                <button class="botao voltar" onclick="mudarTela(4)">← Voltar</button>
+                <button class="botao avancar" onclick="confirmar()">Agendar Agora</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+const firebaseConfig = {
+    apiKey: "AIzaSyAl3aKhXjAuME_gcDld3Tbu8ru2slUeS0o",
+    authDomain: "fluxo-tech2005.firebaseapp.com",
+    projectId: "fluxo-tech2005",
+    storageBucket: "fluxo-tech2005.firebasestorage.app",
+    messagingSenderId: "789289943112",
+    appId: "1:789289943112:web:912d08f32b48d3c24e987d"
+};
+firebase.initializeApp(firebaseConfig);
+const db = firebase.firestore();
+
+let profissional = null;
+let servicos = [];
+let horario = null;
+let dataEscolhida = new Date().toISOString().split('T')[0];
+let modoData = 'agora';
+let abertoSistema = true;
+const hoje = new Date().toISOString().split('T')[0];
+document.getElementById('data').min = hoje;
+document.getElementById('data').value = hoje;
+
+// ⚡ VERIFICA A CADA 3 SEGUNDOS — DESLIGA NA HORA MESMO NO MEIO DO CAMINHO
+async function verificarStatus() {
+    try {
+        const doc = await db.collection('configuracoes').doc('geral').get();
+        if(doc.exists) {
+            abertoSistema = doc.data().aberto !== false;
+            if(!abertoSistema) {
+                document.getElementById('mensagem-fechado').textContent = doc.data().mensagem || 'Estamos fechados no momento. Volte mais tarde!';
+                document.getElementById('tela-fechado').style.display = 'block';
+                document.getElementById('area-conteudo').style.display = 'none';
+            } else {
+                document.getElementById('tela-fechado').style.display = 'none';
+                document.getElementById('area-conteudo').style.display = 'block';
+            }
+        }
+    } catch(e) {}
+}
+
+async function verificarEIr(num) {
+    await verificarStatus();
+    if(!abertoSistema) return;
+
+    if(num === 2 && !document.getElementById('nome').value.trim()) { alert('Digite seu nome!'); return; }
+    if(num === 2 && document.getElementById('whatsapp').value.length < 11) { alert('Digite o WhatsApp com DDD!'); return; }
+    if(num === 3 && !profissional) { alert('Escolha um profissional!'); return; }
+    if(num === 4 && servicos.length === 0) { alert('Escolha pelo menos um serviço!'); return; }
+    if(num === 5 && !horario) { alert('Digite e confirme o horário!'); return; }
+
+    mudarTela(num);
+}
+
+async function confirmar() {
+    await verificarStatus();
+    if(!abertoSistema) {
+        alert('🚫 O agendamento foi fechado! Tente novamente mais tarde.');
+        return;
+    }
+
+    const aviso = document.getElementById('aviso-final');
+    aviso.style.display = 'none';
+    const total = servicos.reduce((s, v) => s + v.valor, 0);
+
+    const verifica = await db.collection('agendamentos')
+        .where('data','==',dataEscolhida)
+        .where('profissional','==',profissional.nome)
+        .where('horario','==',horario)
+        .where('status','!=','cancelado')
+        .get();
+
+    if(!verifica.empty) {
+        aviso.className = 'aviso erro';
+        aviso.textContent = '❌ Esse horário acabou de ser reservado! Tente outro.';
+        aviso.style.display = 'block';
+        return;
+    }
+
+    await db.collection('agendamentos').add({
+        nome: document.getElementById('nome').value,
+        whatsapp: document.getElementById('whatsapp').value,
+        profissional: profissional.nome,
+        servicos: servicos.map(s => s.nome),
+        total: total,
+        data: dataEscolhida,
+        horario: horario,
+        status: 'pendente',
+        criadoEm: firebase.firestore.FieldValue.serverTimestamp()
+    });
+
+    aviso.className = 'aviso sucesso';
+    aviso.textContent = '✅ Agendamento confirmado! Avisando o barbeiro...';
+    aviso.style.display = 'block';
+
+    const texto = `NOVO AGENDAMENTO%0A%0ANome: ${document.getElementById('nome').value}%0AWhatsApp: ${document.getElementById('whatsapp').value}%0AProfissional: ${profissional.nome}%0AServiços: ${servicos.map(s => s.nome).join(', ')}%0AData: ${dataEscolhida.split('-').reverse().join('/')}%0AHorário: ${horario}%0ATotal: R$ ${total.toFixed(2).replace('.',',')}`;
+    setTimeout(() => window.open(`https://wa.me/${profissional.whats}?text=${texto}`), 1800);
+}
+
+function mudarTela(num) {
+    document.querySelectorAll('.tela').forEach(t => t.classList.remove('ativa'));
+    document.getElementById(`tela${num}`).classList.add('ativa');
+    if(num === 5) montarResumo();
+}
+
+function escolherProfissional(el) {
+    document.querySelectorAll('#tela2 .opcao').forEach(o => o.classList.remove('selecionada'));
+    el.classList.add('selecionada');
+    profissional = { nome: el.dataset.nome, whats: el.dataset.whats };
+    horario = null;
+    document.getElementById('horario-digitado').value = '';
+    document.getElementById('aviso-horario').style.display = 'none';
+}
+
+function marcarServico(el) {
+    el.classList.toggle('selecionada');
+    const nome = el.querySelector('.nome').textContent;
+    const valor = parseFloat(el.querySelector('.valor').textContent.replace('R$ ','').replace(',','.'));
+    if(el.classList.contains('selecionada')) {
+        servicos.push({nome, valor});
+    } else {
+        servicos = servicos.filter(s => s.nome !== nome);
+    }
+}
+
+function tipoData(tipo) {
+    modoData = tipo;
+    document.querySelectorAll('#tela4 .opcao').forEach(o => o.classList.remove('selecionada'));
+    document.getElementById(tipo === 'agora' ? 'op-agora' : 'op-outro').classList.add('selecionada');
+    document.getElementById('area-data').style.display = tipo === 'agora' ? 'none' : 'block';
+    dataEscolhida = tipo === 'agora' ? hoje : document.getElementById('data').value;
+    horario = null;
+    document.getElementById('horario-digitado').value = '';
+    document.getElementById('aviso-horario').style.display = 'none';
+}
+document.getElementById('data').addEventListener('change', () => {
+    dataEscolhida = document.getElementById('data').value;
+    horario = null;
+    document.getElementById('horario-digitado').value = '';
+    document.getElementById('aviso-horario').style.display = 'none';
+});
+
+async function verificarHorario() {
+    const h = document.getElementById('horario-digitado').value.trim();
+    const aviso = document.getElementById('aviso-horario');
+    aviso.style.display = 'none';
+    if(!h || !profissional) return;
+
+    const res = await db.collection('agendamentos')
+        .where('data','==',dataEscolhida)
+        .where('profissional','==',profissional.nome)
+        .where('horario','==',h)
+        .where('status','!=','cancelado')
+        .get();
+
+    if(!res.empty) {
+        aviso.className = 'aviso erro';
+        aviso.textContent = `❌ Horário ${h} com ${profissional.nome} já reservado!`;
+        aviso.style.display = 'block';
+        horario = null;
+    } else {
+        aviso.className = 'aviso sucesso';
+        aviso.textContent = `✅ Horário ${h} está disponível!`;
+        aviso.style.display = 'block';
+        horario = h;
+    }
+}
+
+function montarResumo() {
+    const total = servicos.reduce((s, v) => s + v.valor, 0);
+    const dataTexto = modoData === 'agora' ? `${dataEscolhida.split('-').reverse().join('/')} (AGORA)` : dataEscolhida.split('-').reverse().join('/');
+    document.getElementById('resumo').innerHTML = `
+        <p><span>Nome:</span> ${document.getElementById('nome').value}</p>
+        <p><span>WhatsApp:</span> ${document.getElementById('whatsapp').value}</p>
+        <p><span>Profissional:</span> ${profissional.nome}</p>
+        <p><span>Serviços:</span> ${servicos.map(s => s.nome).join(', ')}</p>
+        <p><span>Data:</span> ${dataTexto}</p>
+        <p><span>Horário:</span> ${horario}</p>
+        <p style="margin-top:10px; font-size:16px;"><span>Total: R$ ${total.toFixed(2).replace('.',',')}</span></p>
+    `;
+}
+
+verificarStatus();
+setInterval(verificarStatus, 3000);
+</script>
+</body>
+</html>

@@ -1,0 +1,17 @@
+{
+    "name": "Barbearia Imperial",
+    "short_name": "Imperial",
+    "start_url": "./index.html",
+    "display": "standalone",
+    "background_color": "#000000",
+    "theme_color": "#d4af37",
+    "description": "Agende seu horário com segurança e profissionalismo",
+    "icons": [
+        {
+            "src": "https://cdn-icons-png.flaticon.com/512/3177/3177438.png",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "any maskable"
+        }
+    ]
+}
